@@ -1,0 +1,13 @@
+{application, kv, [
+    {description, "Key-value spremiste s TTL-om (mini Redis)"},
+    {vsn, "0.1.0"},
+    {registered, [kv_sup, kv_tablica, kv_cistac, kv_veza_sup, kv_slusac]},
+    {mod, {kv_app, []}},
+    {applications, [kernel, stdlib]},
+    {env, [{port, 6380},              % TCP port
+           {interval_ciscenja, 1000}  % ms između brisanja isteklih ključeva
+          ]},
+    {modules, []},
+    {licenses, ["Apache-2.0"]},
+    {links, []}
+ ]}.
