@@ -1,12 +1,13 @@
-%%% Top-level supervizor.
+%%% Top-level supervisor.
 %%%
 %%%   chat_sup (rest_for_one)
-%%%     ├── chat_soba         gen_server: tko je u sobi, slanje svima
-%%%     ├── chat_klijent_sup  supervizor: jedan chat_klijent po TCP konekciji
-%%%     └── chat_slusac       gen_server: čeka nove TCP konekcije
+%%%     ├── chat_room         gen_server: who is in the room, broadcasting
+%%%     ├── chat_client_sup   supervisor: one chat_client per TCP connection
+%%%     └── chat_listener     gen_server: waits for new TCP connections
 %%%
-%%% rest_for_one: ako padne soba, restartaju se i klijenti i slušač
-%%% (klijenti bez sobe nemaju smisla). Ako padne slušač, samo on.
+%%% rest_for_one: if the room crashes, the clients and the listener are
+%%% restarted too (clients make no sense without a room). If the listener
+%%% crashes, only the listener is restarted.
 -module(chat_sup).
 -behaviour(supervisor).
 
@@ -18,13 +19,13 @@ start_link() ->
 init([]) ->
     {ok, Port} = application:get_env(chat, port),
     SupFlags = #{strategy => rest_for_one, intensity => 5, period => 10},
-    Djeca = [
-        #{id => chat_soba,
-          start => {chat_soba, start_link, []}},
-        #{id => chat_klijent_sup,
-          start => {chat_klijent_sup, start_link, []},
+    Children = [
+        #{id => chat_room,
+          start => {chat_room, start_link, []}},
+        #{id => chat_client_sup,
+          start => {chat_client_sup, start_link, []},
           type => supervisor},
-        #{id => chat_slusac,
-          start => {chat_slusac, start_link, [Port]}}
+        #{id => chat_listener,
+          start => {chat_listener, start_link, [Port]}}
     ],
-    {ok, {SupFlags, Djeca}}.
+    {ok, {SupFlags, Children}}.

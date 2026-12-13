@@ -1,60 +1,61 @@
-%%% Javni API spremišta. NIJE proces: funkcije rade izravno nad ETS tablicom,
-%%% u procesu pozivatelja, pa tisuće klijenata čita i piše paralelno.
+%%% Public API of the store. NOT a process: the functions work directly on the
+%%% ETS table, in the caller's process, so thousands of clients read and write
+%%% in parallel.
 %%%
-%%% Zapis u tablici: {Kljuc, Vrijednost, IsticeU}
-%%%   IsticeU = monotono vrijeme u ms, ili atom 'infinity' (nikad ne ističe).
-%%%   Trik: u Erlangu je SVAKI broj manji od SVAKOG atoma, pa je
-%%%   'infinity' > bilo koji broj. Zato radi usporedba IsticeU > Sada.
+%%% Record in the table: {Key, Value, ExpiresAt}
+%%%   ExpiresAt = monotonic time in ms, or the atom 'infinity' (never expires).
+%%%   Trick: in Erlang EVERY number is smaller than EVERY atom, so 'infinity'
+%%%   is greater than any number. That's why ExpiresAt > Now works.
 -module(kv).
 
--export([postavi/2, postavi/3, dohvati/1, obrisi/1, ttl/1, kljucevi/0, obrisi_istekle/0]).
+-export([set/2, set/3, find/1, delete/1, ttl/1, keys/0, delete_expired/0]).
 
--define(TABLICA, kv).
+-define(TABLE, kv).
 
-%% Postavi ključ bez isteka.
-postavi(Kljuc, Vrijednost) ->
-    ets:insert(?TABLICA, {Kljuc, Vrijednost, infinity}),
+%% Set a key that never expires.
+set(Key, Value) ->
+    ets:insert(?TABLE, {Key, Value, infinity}),
     ok.
 
-%% Postavi ključ koji ističe nakon TtlMs milisekundi.
-postavi(Kljuc, Vrijednost, TtlMs) when is_integer(TtlMs), TtlMs > 0 ->
-    ets:insert(?TABLICA, {Kljuc, Vrijednost, sada() + TtlMs}),
+%% Set a key that expires after TtlMs milliseconds.
+set(Key, Value, TtlMs) when is_integer(TtlMs), TtlMs > 0 ->
+    ets:insert(?TABLE, {Key, Value, now_ms() + TtlMs}),
     ok.
 
-%% {ok, Vrijednost} ili nije_pronadjen. Istekli ključ se ponaša kao da ne postoji,
-%% čak i ako ga čistač još nije stigao obrisati ("lijeno" istjecanje).
-dohvati(Kljuc) ->
-    Sada = sada(),
-    case ets:lookup(?TABLICA, Kljuc) of
-        [{_, Vrijednost, IsticeU}] when IsticeU > Sada -> {ok, Vrijednost};
-        _                                              -> nije_pronadjen
+%% {ok, Value} or not_found. An expired key behaves as if it doesn't exist,
+%% even if the cleaner hasn't deleted it yet ("lazy" expiry).
+find(Key) ->
+    Now = now_ms(),
+    case ets:lookup(?TABLE, Key) of
+        [{_, Value, ExpiresAt}] when ExpiresAt > Now -> {ok, Value};
+        _                                            -> not_found
     end.
 
-%% true ako je ključ postojao.
-obrisi(Kljuc) ->
-    Postojao = dohvati(Kljuc) =/= nije_pronadjen,
-    ets:delete(?TABLICA, Kljuc),
-    Postojao.
+%% true if the key existed.
+delete(Key) ->
+    Existed = find(Key) =/= not_found,
+    ets:delete(?TABLE, Key),
+    Existed.
 
-%% Preostalo vrijeme u ms, 'infinity' ili nije_pronadjen.
-ttl(Kljuc) ->
-    Sada = sada(),
-    case ets:lookup(?TABLICA, Kljuc) of
-        [{_, _, infinity}]                 -> infinity;
-        [{_, _, IsticeU}] when IsticeU > Sada -> IsticeU - Sada;
-        _                                  -> nije_pronadjen
+%% Remaining time in ms, 'infinity' or not_found.
+ttl(Key) ->
+    Now = now_ms(),
+    case ets:lookup(?TABLE, Key) of
+        [{_, _, infinity}]                       -> infinity;
+        [{_, _, ExpiresAt}] when ExpiresAt > Now -> ExpiresAt - Now;
+        _                                        -> not_found
     end.
 
-%% Svi ključevi koji nisu istekli.
-kljucevi() ->
-    Sada = sada(),
-    %% Match spec: za zapise {K, _, I} gdje je I > Sada, vrati K.
-    ets:select(?TABLICA, [{{'$1', '_', '$2'}, [{'>', '$2', Sada}], ['$1']}]).
+%% All keys that haven't expired.
+keys() ->
+    Now = now_ms(),
+    %% Match spec: for records {K, _, E} where E > Now, return K.
+    ets:select(?TABLE, [{{'$1', '_', '$2'}, [{'>', '$2', Now}], ['$1']}]).
 
-%% Obriši sve istekle zapise. Vraća broj obrisanih. Poziva ga kv_cistac.
-obrisi_istekle() ->
-    Sada = sada(),
-    ets:select_delete(?TABLICA, [{{'_', '_', '$1'}, [{'=<', '$1', Sada}], [true]}]).
+%% Delete all expired records. Returns how many were deleted. Called by kv_cleaner.
+delete_expired() ->
+    Now = now_ms(),
+    ets:select_delete(?TABLE, [{{'_', '_', '$1'}, [{'=<', '$1', Now}], [true]}]).
 
-sada() ->
-    erlang:monotonic_time(millisecond).   % ne skače kad se promijeni sat sustava
+now_ms() ->
+    erlang:monotonic_time(millisecond).   % doesn't jump when the system clock changes

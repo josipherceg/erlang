@@ -1,38 +1,38 @@
 # kv
 
-Key-value spremište s TTL-om, mini Redis u Erlang/OTP-u (završni projekt, lekcija 8b).
+A key-value store with TTL, a mini Redis in Erlang/OTP (final project, lesson 8b).
 
-## Pokretanje
+## Running
 ```bash
-rebar3 shell        # server na portu 6380
-rebar3 eunit        # testovi
+rebar3 shell        # server on port 6380
+rebar3 eunit        # tests
 ```
 
-## Protokol (`nc localhost 6380`)
+## Protocol (`nc localhost 6380`)
 ```
-SET kljuc vrijednost          -> OK
-SET kljuc vrijednost EX 10    -> OK     (ističe za 10 s)
-GET kljuc                     -> vrijednost | (nil)
-DEL kljuc                     -> 1 | 0
-TTL kljuc                     -> sekunde | -1 (bez isteka) | -2 (ne postoji)
-KEYS                          -> svi ključevi
+SET key value             -> OK
+SET key value EX 10       -> OK     (expires in 10 s)
+GET key                   -> value | (nil)
+DEL key                   -> 1 | 0
+TTL key                   -> seconds | -1 (no expiry) | -2 (doesn't exist)
+KEYS                      -> all keys
 QUIT
 ```
 
-## Iz Erlang shella
+## From the Erlang shell
 ```erlang
-kv:postavi(grad, <<"Zagreb">>).
-kv:postavi(kod, 1234, 5000).    % TTL u ms
-kv:dohvati(grad).               % {ok, <<"Zagreb">>}
-kv:ttl(kod).
+kv:set(city, <<"Zagreb">>).
+kv:set(code, 1234, 5000).      % TTL in ms
+kv:find(city).                 % {ok, <<"Zagreb">>}
+kv:ttl(code).
 ```
 
-## Arhitektura
+## Architecture
 ```
 kv_sup (rest_for_one)
-  ├── kv_tablica    vlasnik ETS tablice (namjerno bez logike)
-  ├── kv_cistac     svakih 1000 ms briše istekle ključeve
-  ├── kv_veza_sup   simple_one_for_one: kv_veza po konekciji
-  └── kv_slusac     gen_tcp accept
-kv.erl              javni API, nije proces: radi izravno nad ETS-om
+  ├── kv_table            owner of the ETS table (deliberately has no logic)
+  ├── kv_cleaner          deletes expired keys every 1000 ms
+  ├── kv_connection_sup   simple_one_for_one: one kv_connection per connection
+  └── kv_listener         gen_tcp accept
+kv.erl                    public API, not a process: works directly on ETS
 ```

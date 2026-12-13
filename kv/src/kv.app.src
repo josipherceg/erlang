@@ -1,11 +1,11 @@
 {application, kv, [
-    {description, "Key-value spremiste s TTL-om (mini Redis)"},
+    {description, "Key-value store with TTL (mini Redis)"},
     {vsn, "0.1.0"},
-    {registered, [kv_sup, kv_tablica, kv_cistac, kv_veza_sup, kv_slusac]},
+    {registered, [kv_sup, kv_table, kv_cleaner, kv_connection_sup, kv_listener]},
     {mod, {kv_app, []}},
     {applications, [kernel, stdlib]},
     {env, [{port, 6380},              % TCP port
-           {interval_ciscenja, 1000}  % ms između brisanja isteklih ključeva
+           {cleanup_interval, 1000}   % ms between deletions of expired keys
           ]},
     {modules, []},
     {licenses, ["Apache-2.0"]},

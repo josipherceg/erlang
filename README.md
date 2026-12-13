@@ -1,34 +1,34 @@
 # erlang
 
-Projekti i vježbe nastali dok sam učio Erlang/OTP.
+Projects and exercises I wrote while learning Erlang/OTP.
 
-| Folder / datoteka | Što je |
+| Folder / file | What it is |
 |---|---|
-| [`chat`](chat) | TCP chat server: proces po konekciji, `gen_server`, stablo supervizije |
-| [`kv`](kv) | Key-value spremište s TTL-om (mini Redis): ETS, timeri, EUnit testovi |
-| `lesson1_basics.erl` – `lesson4_todo_server.erl` | Kratke vježbe: osnove, kolekcije, procesi, `gen_server` |
+| [`chat`](chat) | TCP chat server: one process per connection, `gen_server`, a supervision tree |
+| [`kv`](kv) | Key-value store with TTL (mini Redis): ETS, timers, EUnit tests |
+| `lesson1_basics.erl` – `lesson4_todo_server.erl` | Short exercises: basics, collections, processes, `gen_server` |
 
-## Pokretanje
+## Running
 
-Potrebni su Erlang/OTP i [rebar3](https://rebar3.org). Razvijano na OTP 29.
+You need Erlang/OTP and [rebar3](https://rebar3.org). Developed on OTP 29.
 
 ```bash
-cd chat        # ili: cd kv
+cd chat        # or: cd kv
 rebar3 shell
 ```
 
-Testovi (samo `kv`):
+Tests (`kv` only):
 
 ```bash
 cd kv
 rebar3 eunit
 ```
 
-## Napomena
+## Note
 
-Ovo su projekti za učenje. Serveri nemaju prijavu ni enkripciju i slušaju na
-svim mrežnim sučeljima, pa ih nemoj izlagati internetu.
+These are learning projects. The servers have no authentication or encryption
+and listen on all network interfaces, so don't expose them to the internet.
 
-## Licenca
+## License
 
-`chat` i `kv` su pod licencom Apache 2.0 (vidi `LICENSE.md` u svakom folderu).
+`chat` and `kv` are licensed under Apache 2.0 (see `LICENSE.md` in each folder).

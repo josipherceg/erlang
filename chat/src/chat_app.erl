@@ -1,4 +1,4 @@
-%%% Application callback: pokrece top-level supervizor.
+%%% Application callback: starts the top-level supervisor.
 -module(chat_app).
 -behaviour(application).
 

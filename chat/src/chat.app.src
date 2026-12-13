@@ -1,7 +1,7 @@
 {application, chat, [
-    {description, "Jednostavan TCP chat server"},
+    {description, "A simple TCP chat server"},
     {vsn, "0.1.0"},
-    {registered, [chat_sup, chat_soba, chat_klijent_sup, chat_slusac]},
+    {registered, [chat_sup, chat_room, chat_client_sup, chat_listener]},
     {mod, {chat_app, []}},
     {applications, [kernel, stdlib]},
     {env, [{port, 5555}]},

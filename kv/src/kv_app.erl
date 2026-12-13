@@ -1,4 +1,4 @@
-%%% Application callback: pokreće top-level supervizor.
+%%% Application callback: starts the top-level supervisor.
 -module(kv_app).
 -behaviour(application).
 

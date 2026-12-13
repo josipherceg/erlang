@@ -1,13 +1,13 @@
-%%% Top-level supervizor.
+%%% Top-level supervisor.
 %%%
 %%%   kv_sup (rest_for_one)
-%%%     ├── kv_tablica    vlasnik ETS tablice: ne radi NIŠTA drugo, pa gotovo nikad ne pada
-%%%     ├── kv_cistac     periodično briše istekle ključeve
-%%%     ├── kv_veza_sup   supervizor: jedan kv_veza po TCP konekciji
-%%%     └── kv_slusac     prihvaća TCP konekcije
+%%%     ├── kv_table            owner of the ETS table: does NOTHING else, so it almost never crashes
+%%%     ├── kv_cleaner          periodically deletes expired keys
+%%%     ├── kv_connection_sup   supervisor: one kv_connection per TCP connection
+%%%     └── kv_listener         accepts TCP connections
 %%%
-%%% rest_for_one: padne li tablica (podaci su izgubljeni), restarta se sve iza nje.
-%%% Padne li čistač ili slušač, podaci ostaju netaknuti.
+%%% rest_for_one: if the table crashes (the data is lost), everything after it
+%%% is restarted. If the cleaner or the listener crashes, the data stays intact.
 -module(kv_sup).
 -behaviour(supervisor).
 
@@ -18,12 +18,13 @@ start_link() ->
 
 init([]) ->
     {ok, Port} = application:get_env(kv, port),
-    {ok, Interval} = application:get_env(kv, interval_ciscenja),
+    {ok, Interval} = application:get_env(kv, cleanup_interval),
     SupFlags = #{strategy => rest_for_one, intensity => 5, period => 10},
-    Djeca = [
-        #{id => kv_tablica,  start => {kv_tablica, start_link, []}},
-        #{id => kv_cistac,   start => {kv_cistac, start_link, [Interval]}},
-        #{id => kv_veza_sup, start => {kv_veza_sup, start_link, []}, type => supervisor},
-        #{id => kv_slusac,   start => {kv_slusac, start_link, [Port]}}
+    Children = [
+        #{id => kv_table,          start => {kv_table, start_link, []}},
+        #{id => kv_cleaner,        start => {kv_cleaner, start_link, [Interval]}},
+        #{id => kv_connection_sup, start => {kv_connection_sup, start_link, []},
+          type => supervisor},
+        #{id => kv_listener,       start => {kv_listener, start_link, [Port]}}
     ],
-    {ok, {SupFlags, Djeca}}.
+    {ok, {SupFlags, Children}}.

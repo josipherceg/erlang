@@ -1,5 +1,5 @@
-%%% Prihvaća TCP konekcije (isto kao chat_slusac iz projekta 8a).
--module(kv_slusac).
+%%% Accepts TCP connections (the same as chat_listener in project 8a).
+-module(kv_listener).
 -behaviour(gen_server).
 
 -export([start_link/1]).
@@ -11,20 +11,20 @@ start_link(Port) ->
 init(Port) ->
     {ok, LSock} = gen_tcp:listen(Port, [binary, {packet, line},
                                         {active, false}, {reuseaddr, true}]),
-    logger:notice("kv: slusam na portu ~p", [Port]),
-    self() ! prihvati,
+    logger:notice("kv: listening on port ~p", [Port]),
+    self() ! accept,
     {ok, LSock}.
 
-handle_info(prihvati, LSock) ->
+handle_info(accept, LSock) ->
     {ok, Sock} = gen_tcp:accept(LSock),
-    {ok, Pid} = kv_veza_sup:pokreni_vezu(Sock),
+    {ok, Pid} = kv_connection_sup:start_connection(Sock),
     ok = gen_tcp:controlling_process(Sock, Pid),
-    kv_veza:kreni(Pid),
-    self() ! prihvati,
+    kv_connection:activate(Pid),
+    self() ! accept,
     {noreply, LSock}.
 
-handle_call(_Zahtjev, _Od, S) -> {reply, ok, S}.
-handle_cast(_Poruka, S) -> {noreply, S}.
+handle_call(_Request, _From, S) -> {reply, ok, S}.
+handle_cast(_Message, S) -> {noreply, S}.
 
-terminate(_Razlog, LSock) ->
+terminate(_Reason, LSock) ->
     gen_tcp:close(LSock).
