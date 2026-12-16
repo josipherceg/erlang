@@ -1,7 +1,7 @@
 {application, chat, [
     {description, "A simple TCP chat server"},
     {vsn, "0.1.0"},
-    {registered, [chat_sup, chat_room, chat_client_sup, chat_listener]},
+    {registered, [chat_sup, chat_pg, chat_room, chat_client_sup, chat_listener]},
     {mod, {chat_app, []}},
     {applications, [kernel, stdlib]},
     {env, [{port, 5555}]},

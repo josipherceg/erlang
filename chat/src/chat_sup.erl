@@ -1,6 +1,7 @@
 %%% Top-level supervisor.
 %%%
 %%%   chat_sup (rest_for_one)
+%%%     ├── pg (chat_pg)      process group: finds the rooms on all nodes
 %%%     ├── chat_room         gen_server: who is in the room, broadcasting
 %%%     ├── chat_client_sup   supervisor: one chat_client per TCP connection
 %%%     └── chat_listener     gen_server: waits for new TCP connections
@@ -20,6 +21,8 @@ init([]) ->
     {ok, Port} = application:get_env(chat, port),
     SupFlags = #{strategy => rest_for_one, intensity => 5, period => 10},
     Children = [
+        #{id => chat_pg,
+          start => {pg, start_link, [chat_pg]}},
         #{id => chat_room,
           start => {chat_room, start_link, []}},
         #{id => chat_client_sup,
